@@ -1,5 +1,6 @@
 const { makeWASocket, useMultiFileAuthState, DisconnectReason } = require("@whiskeysockets/baileys");
 const qrcode = require("qrcode-terminal");
+const readline = require("readline");
 
 const MAX_PER_DAY = 30;
 const MIN_DELAY = 10000;
@@ -42,22 +43,37 @@ async function processQueue(sock) {
   }
   isSending = false;
 }
+
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState("auth");
   const sock = makeWASocket({ auth: state, printQRInTerminal: false });
+
+  // MASUKIN NOMOR WHATSAPP KAMU DISINI, PAKE 62, TANPA +
+  const phoneNumber = "62XXXXXXXXXX"; // GANTI NOMOR KAMU DISINI YA SAYANG
+
+  if (!sock.authState.creds.registered) {
+    setTimeout(async () => {
+      try {
+        const code = await sock.requestPairingCode(phoneNumber);
+        console.log("KODE PAIRING KAMU:", code);
+        console.log("Masukin kode ini di WhatsApp > Perangkat Tertaut > Tautkan dengan nomor telepon");
+      } catch (e) {
+        console.log("Gagal pairing:", e.message);
+      }
+    }, 3000);
+  }
+
   sock.ev.on("connection.update", (update) => {
-    const { connection, lastDisconnect, qr } = update;
-    if (qr) {
-      console.log("Scan QR ini ya sayang:");
-      qrcode.generate(qr, { small: true });
-    }
+    const { connection, lastDisconnect } = update;
     if (connection === "close") {
       const shouldReconnect = lastDisconnect.error?.output?.statusCode !== DisconnectReason.loggedOut;
       if (shouldReconnect) startBot();
     }
     if (connection === "open") console.log("Bot WhatsApp JPM Anti-Spam online sayang 😍");
   });
+
   sock.ev.on("creds.update", saveCreds);
+
   sock.ev.on("group-participants.update", async (update) => {
     const { participants, action } = update;
     if (action !== "add") return;
