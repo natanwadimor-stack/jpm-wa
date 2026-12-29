@@ -49,7 +49,7 @@ async function startBot() {
   const sock = makeWASocket({ auth: state, printQRInTerminal: false });
 
   // MASUKIN NOMOR WHATSAPP KAMU DISINI, PAKE 62, TANPA +
-  const phoneNumber = "62XXXXXXXXXX"; // GANTI NOMOR KAMU DISINI YA SAYANG
+  const phoneNumber = "6281220628497"; // GANTI NOMOR KAMU DISINI YA SAYANG
 
   if (!sock.authState.creds.registered) {
     setTimeout(async () => {
