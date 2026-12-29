@@ -1,4 +1,5 @@
 const { makeWASocket, useMultiFileAuthState, DisconnectReason } = require("@whiskeysockets/baileys");
+const pino = require("pino");
 
 const PHONE = "6281220628497";
 const MAX_PER_DAY = 30;
@@ -9,6 +10,7 @@ let lastReset = new Date().toDateString();
 const sentUsers = new Set();
 const queue = [];
 let isSending = false;
+let pairingRequested = false;
 
 function randomDelay() { return Math.floor(Math.random() * (MAX_DELAY - MIN_DELAY) + MIN_DELAY); }
 function resetDaily() {
@@ -36,23 +38,35 @@ async function processQueue(sock) {
 }
 
 async function startBot() {
-  const { state, saveCreds } = await useMultiFileAuthState("auth2");
-  const sock = makeWASocket({ auth: state, printQRInTerminal: false });
+  const { state, saveCreds } = await useMultiFileAuthState("auth3");
+  const sock = makeWASocket({
+    auth: state,
+    printQRInTerminal: false,
+    logger: pino({ level: "silent" }),
+    browser: ["Ubuntu", "Chrome", "22.04.4"]
+  });
 
-  setTimeout(async () => {
-    try {
-      const code = await sock.requestPairingCode(PHONE);
-      console.log("KODE PAIRING KAMU: " + code);
-    } catch (e) {
-      console.log("Gagal pairing, coba lagi: " + e.message);
+  sock.ev.on("connection.update", async (update) => {
+    const { connection, lastDisconnect, qr } = update;
+
+    if (qr && !pairingRequested) {
+      pairingRequested = true;
+      try {
+        const code = await sock.requestPairingCode(PHONE);
+        console.log("KODE PAIRING KAMU: " + code);
+        console.log("Masukin kode ini di WhatsApp > Perangkat Tertaut > Tautkan dengan nomor telepon ya sayang");
+      } catch (e) {
+        console.log("Gagal pairing: " + e.message);
+        pairingRequested = false;
+      }
     }
-  }, 8000);
 
-  sock.ev.on("connection.update", (update) => {
-    const { connection, lastDisconnect } = update;
     if (connection === "close") {
-      console.log("Koneksi putus, reconnect...");
-      setTimeout(startBot, 3000);
+      const status = lastDisconnect?.error?.output?.statusCode;
+      console.log("Koneksi putus, status:", status);
+      if (status !== DisconnectReason.loggedOut) {
+        setTimeout(startBot, 3000);
+      }
     }
     if (connection === "open") console.log("Bot WhatsApp JPM Anti-Spam online sayang 😍");
   });
